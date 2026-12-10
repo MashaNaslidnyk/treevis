@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>treevis · regime map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* the same look as index.html */
+  --bg: #ffffff;
+  --side: #f9f9f9;
+  --ink: #333333;
+  --muted: #8a8a8a;
+  --rule: #e2e2e2;
+  --accent: #5097ba;
+  --font-body: "Lato", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  /* one colour per regime, used for the points and, faintly, for the regions */
+  --bgs: #5097ba;
+  --interf: #d9822b;
+  --neutral: #5f9e62;
+  --bound: #7a5ba6;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 14px; display: flex; overflow: hidden; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+a { color: var(--accent); }
+
+#side { width: 268px; flex: 0 0 268px; background: var(--side); border-right: 1px solid var(--rule); height: 100%; overflow-y: auto; padding: 14px 16px 28px; display: flex; flex-direction: column; gap: 18px; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; letter-spacing: .2px; color: var(--ink); text-decoration: none; }
+.sec h3 { margin: 0 0 8px; font-size: 13px; font-weight: 700; }
+.hint { font-size: 12px; color: var(--muted); line-height: 1.45; margin: 6px 0 0; }
+.toggle { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; margin: 5px 0; }
+.toggle input { accent-color: var(--accent); }
+.legend { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.legend .it { display: flex; align-items: center; gap: 8px; }
+.legend .ct { margin-left: auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.sw { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; }
+.sw.ring { background: #fff !important; border: 2.5px solid var(--bound); }
+.back { font-size: 13px; text-decoration: none; margin-top: -8px; }
+.back:hover { text-decoration: underline; }
+.err { color: #b2182b; font-size: 12px; line-height: 1.4; }
+
+#main { flex: 1; min-width: 0; height: 100%; overflow-y: auto; padding: 16px 22px 40px; }
+h1 { font-weight: 400; font-size: 26px; line-height: 1.25; margin: 0 0 4px; }
+.sub { font-size: 13px; color: var(--muted); max-width: 100ch; line-height: 1.45; }
+#wrap { position: relative; max-width: 960px; margin-top: 14px; }
+#plot { display: block; width: 100%; height: auto; font-family: var(--font-body); }
+.axis text { font-size: 12px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.axis line { stroke: #eee; }
+.atitle { font-size: 13px; fill: var(--ink); }
+.region { opacity: .09; }
+.rname { font-size: 15px; font-weight: 700; opacity: .85; }
+.rcond { font-size: 12px; fill: var(--muted); }
+.boundary { stroke: #9a9a9a; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.pt { cursor: pointer; outline: none; }
+.pt .mark { stroke: #fff; stroke-width: 1.5; transition: transform .12s; transform-box: fill-box; transform-origin: center; }
+.pt.ring .mark { fill: #fff; stroke: var(--bound); stroke-width: 3; }
+.pt:hover .mark, .pt:focus-visible .mark, .pt.open .mark { transform: scale(1.45); }
+.pt:focus-visible .mark { stroke: var(--ink); }
+
+#tip, #pop { position: absolute; z-index: 5; background: #fff; border: 1px solid var(--rule); border-radius: 4px; box-shadow: 0 2px 10px rgba(0,0,0,.12); font-size: 12.5px; line-height: 1.45; }
+#tip { pointer-events: none; padding: 7px 9px; max-width: 290px; }
+#pop { padding: 8px 0 6px; min-width: 250px; max-width: 330px; }
+.phead { padding: 0 12px 6px; border-bottom: 1px solid #f0f0f0; }
+.phead b { font-weight: 700; }
+.m { color: var(--muted); }
+#pop ul { list-style: none; margin: 4px 0 0; padding: 0; }
+#pop a { display: flex; justify-content: space-between; gap: 10px; padding: 5px 12px; color: var(--ink); text-decoration: none; }
+#pop a:hover, #pop a:focus-visible { background: #f3f7fa; color: var(--accent); }
+#pop a .k { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<aside id="side">
+  <a class="brand" href="index.html" title="Stacked tree viewer">
+    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 11H8M8 5V17M8 5H19M8 17H19M13 11H19M13 8V14" stroke="#5097ba" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+    treevis
+  </a>
+
+  <a class="back" href="index.html">← Stacked tree viewer</a>
+
+  <div class="sec">
+    <h3>Regimes</h3>
+    <div class="legend" id="legend"></div>
+    <p class="hint">S = N s e<sup>−Ud/s</sup> and V = N Ud (Ns)². Background selection where S &gt; 1; otherwise interference where V &gt; 1 and neutrality where V &lt; 1. Points within 0.05 of a boundary (in log₁₀) are marked as on it.</p>
+  </div>
+
+  <div class="sec">
+    <h3>Sampling</h3>
+    <label class="toggle"><input type="checkbox" data-mode="burst" checked> Burst</label>
+    <label class="toggle"><input type="checkbox" data-mode="cont" checked> Continuous</label>
+  </div>
+
+  <div class="sec">
+    <h3>N<sub>e</sub> used for the tip ages</h3>
+    <label class="toggle"><input type="checkbox" data-source="mNe" checked><span>Measured from SLiM</span></label>
+    <label class="toggle"><input type="checkbox" data-source="fNe" checked><span>Formula N e<sup>−Ud/s</sup></span></label>
+  </div>
+
+  <div class="sec">
+    <p class="hint" id="srcnote"></p>
+    <div class="err" id="err"></div>
+  </div>
+</aside>
+
+<main id="main">
+  <h1>Regime map</h1>
+  <div class="sub">Each point is one simulated (Ud, s, N). Click a point to open its trees in the stacked viewer; a point with several datasets (sampling schemes and scales) lists them first.</div>
+  <div id="wrap">
+    <svg id="plot" role="img" aria-label="Simulated parameter sets on the log10 S, log10 V plane"></svg>
+    <div id="tip" hidden></div>
+    <div id="pop" hidden role="dialog" aria-label="Datasets at this point"></div>
+  </div>
+</main>
+
+<script>
+"use strict";
+const DIR = "auspice";
+// copy_typical.sh's names, without "treevis_" and "_<true|inferred_*>.json": the dataset ids of index.html
+const FILE = /^treevis_(.+?)_(?:true|inferred_.+)\.json$/i;
+const ID = /^(bgs|interf|neutral|bound)_(burst|cont)_Ud([^_]+)_s([\d.e+-]+)_N(\d+)_([\d.]+)Ne_(mNe|fNe)$/;
+const REGIMES = {
+  bgs: { name: "Background selection", cond: "S > 1" },
+  interf: { name: "Interference", cond: "S < 1, V > 1" },
+  neutral: { name: "Neutrality", cond: "S < 1, V < 1" },
+  bound: { name: "On a boundary", cond: "" },
+};
+const MODES = { burst: "Burst", cont: "Continuous" };
+const SOURCES = { mNe: "measured", fNe: "formula" };
+const $ = id => document.getElementById(id);
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const state = { points: [], other: 0, open: null };
+
+/* ---------- the files, listed as index.html lists them ---------- */
+const src = { owner: null, repo: null };
+function detectRepo() {
+  const h = location.hostname;
+  if (h.endsWith(".github.io")) {
+    src.owner = h.split(".")[0];
+    src.repo = location.pathname.split("/").filter(Boolean)[0] || h;
+  }
+}
+async function listFiles() {
+  if (src.owner) {
+    const r = await fetch(`https://api.github.com/repos/${src.owner}/${src.repo}/contents/${DIR}`, { cache: "no-cache" });
+    if (r.status === 403) throw new Error("GitHub's API limit for listing files was reached (60 per hour per network). Try again later.");
+    if (!r.ok) throw new Error(`GitHub API returned ${r.status} for ${src.owner}/${src.repo}/${DIR}`);
+    return (await r.json()).filter(f => f.type === "file").map(f => f.name);
+  }
+  // local preview, e.g. `python3 -m http.server` from the repo root: parse the directory listing
+  const r = await fetch(DIR + "/", { cache: "no-cache" });
+  if (!r.ok) throw new Error(`couldn't list ${DIR}/ (${r.status})`);
+  const html = await r.text();
+  return [...new Set([...html.matchAll(/href="([^"?#]+\.json)"/gi)].map(m => decodeURIComponent(m[1].split("/").pop())))];
+}
+
+/* one point per (Ud, s, N), with its datasets */
+function buildPoints(files) {
+  const ids = [...new Set(files.map(f => (f.match(FILE) || [])[1]).filter(Boolean))];
+  const byKey = new Map();
+  let other = 0;
+  for (const id of ids) {
+    const m = id.match(ID);
+    if (!m) { other++; continue; }
+    const [, regime, mode, Ud, s, N, scale, source] = m;
+    const key = [Ud, s, N].join("|");
+    if (!byKey.has(key)) {
+      const [u, sv, n] = [+Ud, +s, +N];
+      byKey.set(key, { Ud: u, s: sv, N: n, regime, datasets: [],
+                       logS: Math.log10(n * sv * Math.exp(-u / sv)), logV: Math.log10(n * u * (n * sv) ** 2) });
+    }
+    byKey.get(key).datasets.push({ id: id.split("_").join("/"), mode, scale: +scale, source });
+  }
+  const order = { burst: 0, cont: 1 };
+  for (const p of byKey.values())
+    p.datasets.sort((a, b) => order[a.mode] - order[b.mode] || a.scale - b.scale || a.source.localeCompare(b.source));
+  return { points: [...byKey.values()], other };
+}
+
+/* ---------- filters ---------- */
+const shown = { modes: new Set(Object.keys(MODES)), sources: new Set(Object.keys(SOURCES)) };
+const visible = p => p.datasets.filter(d => shown.modes.has(d.mode) && shown.sources.has(d.source));
+document.querySelectorAll("[data-mode],[data-source]").forEach(box => box.addEventListener("change", () => {
+  const [set, val] = box.dataset.mode ? [shown.modes, box.dataset.mode] : [shown.sources, box.dataset.source];
+  box.checked ? set.add(val) : set.delete(val);
+  closePop(); render();
+}));
+
+/* ---------- plot ---------- */
+const SVGNS = "http://www.w3.org/2000/svg";
+function el(name, attrs = {}, parent) {
+  const e = document.createElementNS(SVGNS, name);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const fmtNum = v => Math.abs(v) >= 1e4 ? v.toExponential(0).replace("e+", "e") : String(+v.toPrecision(3));
+const fmtLog = v => (Math.abs(v) < 0.005 ? 0 : v).toFixed(2).replace("-", "−");
+const describe = d => `${MODES[d.mode]} · ${d.mode === "burst" ? `10% at ${d.scale} N<sub>e</sub>` : `over ${d.scale} N<sub>e</sub>`}`;
+function pointHead(p) {
+  return `<b>${REGIMES[p.regime].name}</b><br>Ud = ${fmtNum(p.Ud)}, s = ${fmtNum(p.s)}, N = ${p.N.toLocaleString("en-GB")}`
+    + `<br><span class="m">log₁₀ S = ${fmtLog(p.logS)}, log₁₀ V = ${fmtLog(p.logV)}</span>`;
+}
+
+function render() {
+  const svg = $("plot");
+  svg.replaceChildren();
+  const pts = state.points.filter(p => visible(p).length);
+  const W = Math.max(420, $("wrap").clientWidth), H = Math.round(Math.max(320, Math.min(W * 0.6, innerHeight - 150, 640)));
+  const M = { l: 58, r: 18, t: 14, b: 48 };
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+  // log₁₀ V grows to the right and log₁₀ S upwards. The axes span the points, both boundaries and a margin.
+  const ss = state.points.map(p => p.logS), vs = state.points.map(p => p.logV);
+  const s0 = Math.floor(Math.min(-2.5, ...ss) - 0.4), s1 = Math.ceil(Math.max(2.5, ...ss) + 0.4);
+  const v0 = Math.floor(Math.min(-1.5, ...vs) - 0.4), v1 = Math.ceil(Math.max(1.5, ...vs) + 0.4);
+  const X = v => M.l + (v - v0) / (v1 - v0) * (W - M.l - M.r), Y = s => H - M.b - (s - s0) / (s1 - s0) * (H - M.t - M.b);
+  const [L, R, T, B] = [M.l, W - M.r, M.t, H - M.b], X0 = X(0), Y0 = Y(0);
+
+  // regions and their names
+  el("rect", { x: L, y: T, width: R - L, height: Y0 - T, fill: css("--bgs"), class: "region" }, svg);
+  el("rect", { x: X0, y: Y0, width: R - X0, height: B - Y0, fill: css("--interf"), class: "region" }, svg);
+  el("rect", { x: L, y: Y0, width: X0 - L, height: B - Y0, fill: css("--neutral"), class: "region" }, svg);
+  const label = (key, x, y, anchor) => {
+    const t = el("text", { x, y, "text-anchor": anchor, class: "rname", fill: css("--" + key) }, svg);
+    t.textContent = REGIMES[key].name;
+    el("text", { x, y: y + 16, "text-anchor": anchor, class: "rcond" }, svg).textContent = REGIMES[key].cond;
+  };
+  label("bgs", L + 12, T + 22, "start");
+  label("interf", R - 12, B - 28, "end");
+  label("neutral", L + 12, B - 28, "start");
+
+  // grid, ticks and axis titles
+  const axis = el("g", { class: "axis" }, svg);
+  for (let v = v0; v <= v1; v++) {
+    el("line", { x1: X(v), x2: X(v), y1: T, y2: B }, axis);
+    el("text", { x: X(v), y: B + 17, "text-anchor": "middle" }, axis).textContent = String(v).replace("-", "−");
+  }
+  for (let s = s0; s <= s1; s++) {
+    el("line", { x1: L, x2: R, y1: Y(s), y2: Y(s) }, axis);
+    el("text", { x: L - 8, y: Y(s) + 4, "text-anchor": "end" }, axis).textContent = String(s).replace("-", "−");
+  }
+  el("rect", { x: L, y: T, width: R - L, height: B - T, fill: "none", stroke: "#ccc" }, svg);
+  el("text", { x: (L + R) / 2, y: H - 8, "text-anchor": "middle", class: "atitle" }, svg).textContent = "log₁₀ V";
+  el("text", { x: 16, y: (T + B) / 2, "text-anchor": "middle", class: "atitle", transform: `rotate(-90 16 ${(T + B) / 2})` }, svg).textContent = "log₁₀ S";
+
+  // the boundaries: S = 1 everywhere, V = 1 where S < 1
+  el("line", { x1: L, x2: R, y1: Y0, y2: Y0, class: "boundary" }, svg);
+  el("line", { x1: X0, x2: X0, y1: Y0, y2: B, class: "boundary" }, svg);
+
+  // points, a ring for a point on a boundary
+  for (const p of pts) {
+    const g = el("g", { class: "pt" + (p.regime === "bound" ? " ring" : "") + (state.open === p ? " open" : ""), tabindex: 0, role: "button",
+                        "aria-label": `${REGIMES[p.regime].name}: Ud ${p.Ud}, s ${p.s}, N ${p.N}; ${visible(p).length} datasets` }, svg);
+    const [cx, cy] = [X(p.logV), Y(p.logS)];
+    el("circle", { cx, cy, r: 7, fill: p.regime === "bound" ? "#fff" : css("--" + p.regime), class: "mark" }, g);
+    p.cx = cx; p.cy = cy;
+    g.addEventListener("mouseenter", () => showTip(p));
+    g.addEventListener("mouseleave", hideTip);
+    g.addEventListener("click", e => { e.stopPropagation(); choose(p); });
+    g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(p); } });
+  }
+  renderLegend(pts);
+}
+
+function renderLegend(pts) {
+  $("legend").innerHTML = Object.entries(REGIMES).map(([key, r]) => {
+    const n = pts.filter(p => p.regime === key).length;
+    return `<div class="it"><span class="sw${key === "bound" ? " ring" : ""}" style="background:var(--${key})"></span>${r.name}<span class="ct">${n} point${n === 1 ? "" : "s"}</span></div>`;
+  }).join("");
+}
+
+/* ---------- hover and click ---------- */
+function place(box, p) {
+  const wrap = $("wrap"), scale = wrap.clientWidth / $("plot").viewBox.baseVal.width;
+  const x = p.cx * scale, y = p.cy * scale, w = box.offsetWidth, h = box.offsetHeight;
+  box.style.left = Math.max(4, Math.min(x + 14, wrap.clientWidth - w - 4)) + "px";
+  box.style.top = Math.max(4, y + 14 + h > wrap.clientHeight ? y - h - 14 : y + 14) + "px";
+}
+function showTip(p) {
+  if (state.open) return;
+  const tip = $("tip"), n = visible(p).length;
+  tip.innerHTML = pointHead(p) + `<br><span class="m">${n === 1 ? "Click to open its trees" : `Click to choose from ${n} datasets`}</span>`;
+  tip.hidden = false; place(tip, p);
+}
+function hideTip() { $("tip").hidden = true; }
+const href = d => "index.html#" + d.id;
+function choose(p) {
+  const ds = visible(p);
+  if (ds.length === 1) { location.href = href(ds[0]); return; }
+  hideTip();
+  state.open = p;
+  const pop = $("pop");
+  pop.innerHTML = `<div class="phead">${pointHead(p)}</div><ul>` + ds.map(d =>
+    `<li><a href="${href(d)}"><span>${describe(d)}</span><span class="k">N<sub>e</sub> ${SOURCES[d.source]}</span></a></li>`).join("") + "</ul>";
+  pop.hidden = false; place(pop, p);
+  render();
+  pop.querySelector("a").focus();
+}
+function closePop() { if (!state.open) return; state.open = null; $("pop").hidden = true; render(); }
+document.addEventListener("click", e => { if (!$("pop").contains(e.target)) closePop(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closePop(); });
+addEventListener("resize", () => { closePop(); render(); });
+
+/* ---------- start ---------- */
+(async function init() {
+  detectRepo();
+  $("srcnote").textContent = src.owner ? `Reading ${DIR}/ in github.com/${src.owner}/${src.repo}.` : `Reading ${DIR}/ next to this page.`;
+  try { Object.assign(state, buildPoints(await listFiles())); }
+  catch (err) { $("err").textContent = "Couldn't list the trees: " + err.message; return; }
+  if (!state.points.length) { $("err").textContent = `No treevis_<regime>_<burst|cont>_... files in ${DIR}/.`; return; }
+  if (state.other) $("srcnote").textContent += ` ${state.other} dataset${state.other === 1 ? " isn't" : "s aren't"} on the map: their names don't follow copy_typical.sh's.`;
+  render();
+})();
+</script>
+</body>
+</html>
